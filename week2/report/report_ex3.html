@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset='utf-8'><title>W2 Ex3 Report</title><style>@page{size:A4;margin:12mm 14mm}body{font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:9.2pt;line-height:1.35;color:#111;margin:0}
+h1{font-size:15pt;margin:0 0 4px}p{margin:5px 0}pre{background:#f5f5f5;padding:5px 8px;border-radius:4px;white-space:pre-wrap;font-size:7.6pt;line-height:1.3;margin:4px 0}
+code{font-family:Menlo,monospace;font-size:8pt}img{width:100%;border:1px solid #ccc;border-radius:4px;display:block;margin:3px 0 6px}
+table{border-collapse:collapse;width:100%;margin:4px 0 6px;font-size:8.4pt}th,td{border:1px solid #ccc;padding:2px 6px;text-align:left;vertical-align:top}
+th{background:#f0f0f0}.page{break-after:page}.page:last-child{break-after:auto}</style></head><body><div class='page'><h1>Week 2 · Exercise 3 — Collections, ingestion and the retrieval gate</h1>
+<p><strong>Student:</strong> Osledy Bazó · <strong>Partner:</strong> none (solo) · <strong>Models:</strong> local Ollama, <code>nomic-embed-text</code> (embeddings) + <code>qwen3:1.7b</code> (answers)</p>
+<p><strong>Task 1 — a collection is a database.</strong> I used <code>/add</code> to store four chunks about Barcelona transport, under sources <code>bcn-transport</code> (chunks 0–2) and <code>bcn-sights</code> (chunk 0). Then I quit. On the second run the banner said <em>"persisted on disk at ./collections-store and holds 4 chunks"</em>, and <code>/list</code> showed all four. Queries that avoid the chunks' own words still found the right chunk: <em>"how do I reach the planes from downtown?"</em> → the L9-airport chunk (0.571, <code>bcn-transport</code> #1); <em>"can I rent a bicycle?"</em> → the Bicing chunk (0.636, <code>bcn-transport</code> #2).
+<strong>What persisted:</strong> each chunk's text, its metadata (source, chunk_number) and its embedding vector. They live in the demo's <code>collections-store/</code> folder: <code>chroma.sqlite3</code> holds the texts, ids and metadata, and a folder named by UUID holds the vector index (<code>data_level0.bin</code>, <code>header.bin</code>, …).</p>
+<p><strong>Task 2 — one real document, two chunkings.</strong> Document: our own lecture notes, <em>"Retrieving by meaning: embeddings"</em> (7-page PDF → 12,491 characters of markdown). <strong><code>chars</code> (800/100) produced 18 chunks; <code>sections</code> produced 1 chunk.</strong> I asked both collections the same three questions:</p>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th><code>bychars</code>: top similarity · prompt tokens</th>
+<th><code>bysections</code>: similarity · prompt tokens</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Who invented the vector space model, and in what year?</td>
+<td>0.62 · 928</td>
+<td>0.50 · 3,523</td>
+<td>both: Salton, 1975 ✓</td>
+</tr>
+<tr>
+<td>Why was the word <em>bank</em> a problem for older embeddings?</td>
+<td>0.66 · 964</td>
+<td>0.64 · 3,560</td>
+<td>both correct ✓</td>
+</tr>
+<tr>
+<td>How many numbers does nomic-embed-text produce?</td>
+<td>0.67 · 1,058</td>
+<td>0.58 · 3,650</td>
+<td>both: 768 ✓</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Observation:</strong> <code>chars</code> retrieved better for this document. The PDF-to-markdown conversion kept the headings (<em>"2 · A short history…"</em>) only as plain lines, with no <code>##</code>. So <code>sections</code> had nothing to cut at and stored the <strong>whole document as one chunk</strong>. That is static RAG in disguise: every question sends the whole document (~3,500 tokens instead of ~1,000), and the one vector averages every topic, so its similarity is lower and less specific. Both still answered correctly here only because the document is short. <code>sections</code> should win on a document with real markdown headings; for a PDF, check the chunk count before trusting it. <em>(The demo's <code>markitdown</code> lacks PDF support, so I ran <code>uv run --with "markitdown[pdf]" ingest.py …</code>.)</em></p>
+<p><strong>Task 3 — the threshold band.</strong> I pointed <code>PERSIST_PATH</code> at a copy of my store with <code>COLLECTION=bychars</code>. The demo also ingested its own <code>knowledge.txt</code> (+15 chunks, 33 in total). Scores: an off-topic question, <em>"How long should I boil spaghetti to get it al dente?"</em>, peaked at <strong>0.452</strong>. A real question (<em>bank</em>) scored <strong>0.597–0.661</strong>, and a paraphrased real one (<em>"Which researcher first treated documents as points you can measure?"</em>, answer Salton ✓) scored <strong>0.520–0.597</strong>.</p>
+<p><img alt="off-topic at 0.46" src="w2ex3-offtopic.png" />
+<img alt="real question at 0.46" src="w2ex3-real.png" /></p>
+<p><strong>At <code>/threshold 0.46</code></strong> the spaghetti question injects nothing, while both real questions still get all 4 chunks. <strong>At 0.60</strong> the real question drops to 3 chunks and the paraphrased one would get none (its best is 0.597). <strong>At 0.67</strong> even the direct real question starves. <strong>My usable band: about 0.46–0.59</strong>, a gap of only ~0.15.</p>
+<p><strong>Why it cannot be hard-coded:</strong> the similarity scale belongs to the embeddings model (on nomic, even unrelated text scores ~0.4, not 0) and also depends on the corpus, chunk size and how users phrase questions. Here a paraphrase scored ~0.06 lower than a direct question. A value that is safe for one model and corpus will let noise through or starve real questions in another, so it has to be calibrated per application, with the grounded system prompt as a second line of defence.</p></div></body></html>

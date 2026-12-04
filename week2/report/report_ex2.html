@@ -1,0 +1,52 @@
+<!doctype html><html><head><meta charset='utf-8'><title>W2 Ex2 Report</title><style>@page{size:A4;margin:12mm 14mm}body{font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:9.2pt;line-height:1.35;color:#111;margin:0}
+h1{font-size:15pt;margin:0 0 4px}p{margin:5px 0}pre{background:#f5f5f5;padding:5px 8px;border-radius:4px;white-space:pre-wrap;font-size:7.6pt;line-height:1.3;margin:4px 0}
+code{font-family:Menlo,monospace;font-size:8pt}img{width:100%;border:1px solid #ccc;border-radius:4px;display:block;margin:3px 0 6px}
+table{border-collapse:collapse;width:100%;margin:4px 0 6px;font-size:8.4pt}th,td{border:1px solid #ccc;padding:2px 6px;text-align:left;vertical-align:top}
+th{background:#f0f0f0}.page{break-after:page}.page:last-child{break-after:auto}</style></head><body><div class='page'><h1>Week 2 · Exercise 2 — Embeddings Explorer</h1>
+<p><strong>Student:</strong> Osledy Bazó · <strong>Partner:</strong> none (solo) · <strong>Demo:</strong> <code>week-02/demos/03-embeddings-explorer</code>, local Ollama + <code>nomic-embed-text</code> (768 dimensions)</p>
+<p><strong>Task 1 — meaning, not words.</strong> I ran <code>/seed</code>, then added an off-topic recipe line (<em>"Whisk the butter and sugar until pale and fluffy."</em>), then the paraphrase <em>"how quick is the warehouse robot?"</em>. The paraphrase lands closest to <em>"The warehouse robot's top speed is 2.4 metres per second"</em> (cosine 0.865) and second to <em>"How fast does the robot go?"</em> (0.778), which shares only the word <em>robot</em> with it. Both recipe lines fall to the bottom (0.332 and 0.288):</p>
+<p><img alt="task 1 table" src="w2ex2-table.png" /></p>
+<p><strong>Task 2 — why the two measures always agree.</strong> Every vector the model returns has norm 1.0000, so distance² = |a|² + |b|² − 2·a·b = 2·(1 − cosine). Distance is therefore just a decreasing function of cosine, and sorting by "highest cosine" or by "lowest distance" gives the same order. Check from the table: 0.519² = 0.269 ≈ 2·(1 − 0.865) = 0.270.</p>
+<p><strong>Task 3 — trying to fool it.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Pair</th>
+<th>cosine</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><em>I love this film</em> ↔ <em>I hate this film</em></td>
+<td>0.706</td>
+</tr>
+<tr>
+<td><em>I love this film</em> ↔ <em>Me encanta esta película</em> (same meaning, Spanish)</td>
+<td>0.431</td>
+</tr>
+<tr>
+<td><em>I really enjoyed this movie</em> ↔ <em>I love this film</em> / ↔ <em>I hate this film</em></td>
+<td>0.683 / 0.504</td>
+</tr>
+<tr>
+<td><em>The movie was terrible</em> ↔ <em>I hate this film</em> / ↔ <em>I love this film</em></td>
+<td>0.677 / 0.483</td>
+</tr>
+<tr>
+<td><strong><em>The robot is fast.</em></strong> ↔ <strong><em>The robot is not fast.</em></strong></td>
+<td><strong>0.955</strong></td>
+</tr>
+<tr>
+<td><em>The robot is slow.</em> ↔ <em>The robot is not fast.</em> / ↔ <em>The robot is fast.</em></td>
+<td>0.937 / 0.889</td>
+</tr>
+<tr>
+<td>robot top speed (English) ↔ same sentence in Spanish / ↔ cake recipe</td>
+<td>0.568 / 0.390</td>
+</tr>
+</tbody>
+</table>
+<p><em>Matched what I expected:</em> paraphrases picked the right side. <em>"I really enjoyed this movie"</em> lands nearer <em>love</em> than <em>hate</em>, and <em>"The movie was terrible"</em> lands nearest <em>hate</em>, even though neither shares the key word.</p>
+<p><em>Surprised me:</em> a sentence and its negation, <em>"The robot is fast."</em> vs <em>"The robot is not fast."</em>, score <strong>0.955</strong>. That is closer than any true paraphrase I tried, so to the model they are almost the same point. The film pair shows the same thing: <em>love</em> vs <em>hate</em> (opposite meaning, 0.706) sits much closer than <em>love</em> vs its exact Spanish translation (same meaning, 0.431).</p>
+<p><strong>What it tells me:</strong> an embedding captures what a sentence is <em>about</em> (its topic, entities and wording) far better than what it <em>claims</em> (yes/no, like/dislike), and this model does not put the same meaning in two languages at the same point. Retrieval can find the right passage, but it cannot tell whether the passage says "fast" or "not fast". The LLM has to read it.</p>
+<p><em>Setup note:</em> Ollama's CDN timed out on this network, so I pulled the same model weights (nomic-embed-text v1.5, F16) from Hugging Face and named it <code>nomic-embed-text</code>. The demo code is unchanged.</p></div></body></html>
