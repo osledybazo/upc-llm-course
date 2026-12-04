@@ -1,0 +1,22 @@
+[project]
+name = "easy-rag"
+version = "0.1.0"
+description = "EASY-RAG: assistants that answer from many documents, retrieved by meaning (Week 2 final project)"
+requires-python = ">=3.10"
+dependencies = [
+    "collections-manager",
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.32.1",
+    "openai>=1.57.4",
+    "python-dotenv>=1.0.1",
+    "python-multipart==0.0.20",
+    "markitdown[pdf,docx,pptx,xlsx]==0.1.6",
+]
+
+[tool.uv]
+package = false
+
+# The course's provided utility, as a path dependency (same as simple-dynamic-rag).
+# This path assumes the course repo is cloned at the root of this repo as ludo-engsoft/.
+[tool.uv.sources]
+collections-manager = { path = "../../ludo-engsoft/week-02/collections-manager", editable = true }

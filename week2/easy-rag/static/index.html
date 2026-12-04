@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EASY-RAG</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>">
+</head>
+<body>
+  <header>
+    <h1>EASY-RAG</h1>
+    <span id="model" class="pill">…</span>
+    <label class="mode">
+      Mode
+      <select id="mode">
+        <option value="stream" selected>Streaming (SSE)</option>
+        <option value="baseline">Baseline (no streaming)</option>
+      </select>
+    </label>
+    <button id="reset" type="button">New chat</button>
+  </header>
+
+  <main>
+    <!-- ───────── assistants ───────── -->
+    <aside id="assistants">
+      <div class="side-head">
+        <h2>Assistants</h2>
+        <button id="new-assistant" type="button">+ New</button>
+      </div>
+      <ul id="assistant-list"></ul>
+
+      <form id="assistant-form" hidden>
+        <h3 id="form-title">New assistant</h3>
+        <label>Name
+          <input id="f-name" required maxlength="100" placeholder="e.g. Town guide">
+        </label>
+        <label>System prompt
+          <textarea id="f-system" rows="3"></textarea>
+        </label>
+        <label>Prompt template <span class="muted">must contain <code>{context}</code> and <code>{user_input}</code></span>
+          <textarea id="f-template" rows="9" spellcheck="false"></textarea>
+        </label>
+
+        <fieldset>
+          <legend>Retrieval</legend>
+          <div class="grid2">
+            <label>Top K <input id="f-topk" type="number" min="1" max="20" step="1"></label>
+            <label>Threshold <input id="f-threshold" type="number" min="0" max="1" step="0.01"></label>
+          </div>
+          <p class="muted small">K and threshold apply from the next question.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Chunking</legend>
+          <label>Strategy
+            <select id="f-strategy">
+              <option value="auto">auto — headings, split big sections by chars</option>
+              <option value="sections">sections — the document's own headings</option>
+              <option value="chars">chars — sliding window</option>
+            </select>
+          </label>
+          <div class="grid3">
+            <label>Size <input id="f-size" type="number" min="100" max="8000" step="50"></label>
+            <label>Overlap <input id="f-overlap" type="number" min="0" max="4000" step="10"></label>
+            <label>Heading <input id="f-level" type="number" min="1" max="6" step="1"></label>
+          </div>
+          <p class="muted small">Chunking applies to documents uploaded from now on.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Documents</legend>
+          <ul id="f-docs"></ul>
+          <input id="f-files" type="file" multiple>
+          <p class="muted small">pdf, docx, pptx, xlsx, html, md, txt… — each one is converted, chunked and indexed.</p>
+          <ul id="f-progress"></ul>
+        </fieldset>
+
+        <p id="form-error" class="error-text" hidden></p>
+        <div class="form-actions">
+          <button type="submit" id="f-save" class="primary">Save</button>
+          <button type="button" id="f-cancel">Close</button>
+          <button type="button" id="f-delete" class="danger" hidden>Delete</button>
+        </div>
+      </form>
+    </aside>
+
+    <!-- ───────── chat ───────── -->
+    <section id="chat">
+      <div id="chat-head">
+        <strong id="chat-title">No assistant selected</strong>
+        <span id="chat-doc" class="muted"></span>
+        <button id="edit-assistant" type="button" hidden>Edit</button>
+      </div>
+      <div id="messages">
+        <p class="empty">Create an assistant, upload some documents, and ask questions about them.</p>
+      </div>
+      <form id="composer">
+        <div class="row">
+          <textarea id="input" rows="2" placeholder="Ask about the documents… (Enter to send, Shift+Enter for newline)" disabled></textarea>
+          <button id="send" type="submit" disabled>Send</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ───────── context view ───────── -->
+    <aside id="context">
+      <h2>Context view</h2>
+      <p class="hint">What happened on the last turn: which chunks the collection chose, what was sent to the
+        model, and what it cost. Only the chunks that pass the threshold ride along.</p>
+
+      <h3>Retrieval <span id="retrieval-stats" class="muted"></span></h3>
+      <table id="retrieval">
+        <thead><tr><th>sim.</th><th>document</th><th>#</th><th></th></tr></thead>
+        <tbody><tr><td colspan="4" class="muted">—</td></tr></tbody>
+      </table>
+
+      <h3>Tokens per turn <span class="muted"><i class="key p"></i>prompt <i class="key c"></i>completion</span></h3>
+      <div id="bars"></div>
+      <table id="usage">
+        <thead><tr><th>#</th><th>chunks</th><th>prompt</th><th>completion</th><th>total</th></tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <h3>Filled-in prompt <span id="filled-stats" class="muted"></span></h3>
+      <p class="hint">The template with <mark class="ctx">{context}</mark> = the retrieved chunks and <mark class="usr">{user_input}</mark> = your message.</p>
+      <pre id="filled">—</pre>
+
+      <details>
+        <summary>Full request JSON <span id="msgcount" class="muted"></span></summary>
+        <pre id="request">—</pre>
+      </details>
+    </aside>
+  </main>
+
+  <script src="/static/vendor/marked.min.js"></script>
+  <script src="/static/vendor/purify.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

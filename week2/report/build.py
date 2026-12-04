@@ -1,6 +1,6 @@
 """Build the Week 2 reports: report_exN.md -> report_exN.html -> W2-ExN_Osledy_Bazo.pdf (headless Chrome).
-Also builds W2-Ex2-3_Osledy_Bazo.pdf: Ex2 and Ex3 combined, one page each.
-usage: python build.py            (all)   ·   python build.py 2 3   (only those)"""
+Also builds W2-Ex2-3_Osledy_Bazo.pdf (Ex2 + Ex3, one page each) and W2-Final_Osledy_Bazo.pdf (report_final.md).
+usage: python build.py            (all)   ·   python build.py 2 3 final   (only those)"""
 import pathlib, subprocess, sys, markdown
 here = pathlib.Path(__file__).parent
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -12,7 +12,8 @@ th{background:#f0f0f0}.page{break-after:page}.page:last-child{break-after:auto}"
 
 
 def to_html(n: str) -> str:
-    return markdown.markdown((here / f"report_ex{n}.md").read_text(), extensions=["fenced_code", "sane_lists", "tables"])
+    name = f"report_{n}.md" if n == "final" else f"report_ex{n}.md"
+    return markdown.markdown((here / name).read_text(), extensions=["fenced_code", "sane_lists", "tables"])
 
 
 def build(sections: list[str], stem: str, title: str) -> None:
@@ -20,14 +21,17 @@ def build(sections: list[str], stem: str, title: str) -> None:
     html = here / f"{stem}.html"
     html.write_text(f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title>"
                     f"<style>{css}</style></head><body>{body}</body></html>")
-    pdf = here / f"{stem.replace('report_', 'W2-').replace('ex', 'Ex')}_Osledy_Bazo.pdf"
+    pdf = here / f"{stem.replace('report_', 'W2-').replace('ex', 'Ex').replace('final', 'Final')}_Osledy_Bazo.pdf"
     subprocess.run([CHROME, "--headless", "--disable-gpu", "--no-pdf-header-footer",
                     f"--print-to-pdf={pdf}", html.as_uri()], check=True, capture_output=True)
     print(pdf.name)
 
 
-wanted = sys.argv[1:] or ["1", "2", "3"]
+wanted = sys.argv[1:] or ["1", "2", "3", "final"]
 for n in wanted:
-    build([n], f"report_ex{n}", f"W2 Ex{n} Report")
+    if n == "final":
+        build([n], "report_final", "W2 Final Project Report")
+    else:
+        build([n], f"report_ex{n}", f"W2 Ex{n} Report")
 if {"2", "3"} <= set(wanted):
     build(["2", "3"], "report_ex2-3", "W2 Ex2 + Ex3 Report")

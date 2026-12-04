@@ -1,0 +1,97 @@
+<!doctype html><html><head><meta charset='utf-8'><title>W2 Final Project Report</title><style>@page{size:A4;margin:12mm 14mm}body{font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:9.2pt;line-height:1.35;color:#111;margin:0}
+h1{font-size:15pt;margin:0 0 4px}p{margin:5px 0}pre{background:#f5f5f5;padding:5px 8px;border-radius:4px;white-space:pre-wrap;font-size:7.6pt;line-height:1.3;margin:4px 0}
+code{font-family:Menlo,monospace;font-size:8pt}img{width:100%;border:1px solid #ccc;border-radius:4px;display:block;margin:3px 0 6px}
+table{border-collapse:collapse;width:100%;margin:4px 0 6px;font-size:8.4pt}th,td{border:1px solid #ccc;padding:2px 6px;text-align:left;vertical-align:top}
+th{background:#f0f0f0}.page{break-after:page}.page:last-child{break-after:auto}</style></head><body><div class='page'><h1>Week 2 · Final Project — EASY-RAG</h1>
+<p><strong>Student:</strong> Osledy Bazó · <strong>Partner:</strong> none (solo) · <strong>Repository:</strong> https://github.com/osledybazo/upc-llm-course (code in <code>week2/easy-rag/</code>)</p>
+<p>I grew EASY-ASSISTANT (Exercise 1) into <strong>EASY-RAG</strong>. An assistant now has many documents, stored as chunks in <strong>its own collection</strong>. On every turn it sends the model only the few chunks that match the question by meaning. The app talks to the collection only through the course's <code>collections-manager</code> (<code>create_collection</code> / <code>insert</code> / <code>query</code>, as a uv path dependency), and never imports ChromaDB. Chat: <code>qwen3:1.7b</code>; embeddings: <code>nomic-embed-text</code>, both on local Ollama. Run instructions are in <code>week2/easy-rag/README.md</code>.</p>
+<h2>How ingestion and retrieval flow</h2>
+<pre><code>UPLOAD  file ─▶ markitdown ─▶ markdown ─┬─▶ original + .md saved under /static/docs/&lt;assistant&gt;/
+                                        ├─▶ chunk: auto | sections | chars (settings per assistant)
+                                        └─▶ insert(collection, chunk, metadata) — source, title, doc_url,
+                                              md_url, chunk_number, chunking_strategy, ingested_at
+CHAT    question ─▶ query(top_k=K) ─▶ similarity ≥ threshold? ─┬─ none ─▶ &quot;I don't know&quot; (no LLM call)
+                                                               └─ some ─▶ chunks + provenance = {context}
+        [system] + bare history + template({context}, {user_input}) ─▶ LLM ─▶ answer + sources + usage
+</code></pre>
+<p><strong>Upload.</strong> The backend converts the file to markdown and keeps both the original and the markdown under <code>/static</code>. It then cuts the markdown into chunks and inserts each one with its metadata. <strong>Chat.</strong> The user's message is the query. The top-K hits are split by the threshold; the kept ones are formatted as <code>[title · chunk n · url · similarity]</code> blocks and fill the same template as Exercise 1. The browser keeps only the bare conversation, so earlier turns' chunks are never resent.</p>
+<h2>The settings I settled on</h2>
+<ul>
+<li><strong>Chunking: <code>auto</code>, 350 characters, overlap 50, heading level 2.</strong> <code>auto</code> cuts at the document's own <code>##</code> headings, splits sections longer than 350 characters, and uses a sliding window when there are no headings at all. I added it because in Exercise 3 a PDF lost its headings in conversion, and <code>sections</code> stored the whole PDF as one chunk.</li>
+<li><strong>K = 4.</strong> The answer usually sits in the first one or two chunks; four gives the model a little context around it for only ~350 tokens.</li>
+<li><strong>Threshold = 0.52.</strong> I measured it instead of guessing (<code>scripts/calibrate.py</code>): with 350-character chunks every answerable question's best chunk scored ≥ 0.543, while unrelated questions scored 0.43–0.51. With 800 or 500 characters the two groups overlapped more.</li>
+</ul>
+<h2>Three documents, one assistant: did retrieval pick the right one?</h2>
+<p>One assistant, three fictional documents (so the model can't know them): a bakery (<code>.txt</code>), a rowing-club handbook (<code>.md</code> with <code>##</code> sections) and a kettle manual (<code>.pdf</code>), giving 7 + 9 + 8 = 24 chunks. I asked questions that <strong>only one</strong> of them answers, and in every case all 4 retrieved chunks came from the right document:</p>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Retrieved from (top similarity)</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How much does the cloud loaf cost?</td>
+<td><code>nimbus-bakery.txt</code> only (0.680)</td>
+<td>4.80 € ✓</td>
+</tr>
+<tr>
+<td>When can beginners go rowing?</td>
+<td><code>rowing-club-handbook.md</code> only (0.694)</td>
+<td>Saturdays, with a coach ✓</td>
+</tr>
+<tr>
+<td>What does it mean when the kettle light blinks red three times?</td>
+<td><code>kettle-manual.pdf</code> only (0.712)</td>
+<td>"empty or below the minimum", ~✓ (it said <em>temperature</em> where the manual says <em>line</em>)</td>
+</tr>
+<tr>
+<td>How long is the kettle guaranteed for?</td>
+<td><code>kettle-manual.pdf</code> only (0.670)</td>
+<td>three years ✓</td>
+</tr>
+</tbody>
+</table>
+<p><strong>An answer with its provenance.</strong> Under the answer: each chunk used, its document (a link to the original in <code>/static</code>; <code>md</code> opens the markdown), its chunk number and similarity, and the token usage. On the right is the retrieval table.</p>
+<p><img alt="answer with provenance" src="easyrag-provenance.png" /></p>
+<p><strong>An honest refusal.</strong> <em>"Who won the 2018 football World Cup?"</em> Its best chunk scored 0.509, under 0.52, so the backend says it does not know <strong>without calling the model</strong> (0 tokens), and shows the closest chunks so you can see why:</p>
+<p><img alt="refusal" src="easyrag-refusal.png" /></p>
+<p>The gate cannot catch everything. <em>"What is the best way to learn to swim?"</em> scores 0.566 against the rowing handbook (water, safety…), higher than some real questions, so its chunks pass. Here the grounded template is the second line of defence: the model answered <em>"I do not know. The provided context does not contain information about swimming…"</em>. Raising the threshold to block it would also have blocked the kettle error-code question (0.543).</p>
+<h2>prompt_tokens: Exercise 1 vs EASY-RAG</h2>
+<p>Same knowledge, same six questions, in one conversation. In Exercise 1 the three documents are pasted into one text file (6,611 characters), because that app takes the whole file every turn:</p>
+<table>
+<thead>
+<tr>
+<th>Turn</th>
+<th>1</th>
+<th>2</th>
+<th>3</th>
+<th>4 (World Cup)</th>
+<th>5 (swim)</th>
+<th>6</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Exercise 1: whole file every turn</td>
+<td>1,803</td>
+<td>1,831</td>
+<td>1,871</td>
+<td>1,916</td>
+<td>1,957</td>
+<td>1,987</td>
+</tr>
+<tr>
+<td>EASY-RAG: top-4 chunks over 0.52</td>
+<td><strong>639</strong></td>
+<td><strong>617</strong></td>
+<td><strong>687</strong></td>
+<td><strong>0</strong> (refused)</td>
+<td><strong>764</strong></td>
+<td><strong>842</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>What changed:</strong> the prompt no longer grows with the size of the knowledge, only with the conversation. Each turn ships four chunks of at most 350 characters, whether the assistant holds three documents or three hundred. Exercise 1's cost grows with every document added, and it paid 1,916 tokens just to say it did not know who won the World Cup. Here the slow growth (617 → 842) is the bare chat history, not the documents.</p></div></body></html>
