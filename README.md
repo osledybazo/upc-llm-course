@@ -14,3 +14,5 @@ Osledy Bazó
 - `week1/report/W1-Ex5_Osledy_Bazo.pdf` — the delivered report (Ex5)
 - `week2/report/W2-Ex2_Osledy_Bazo.pdf`, `W2-Ex3_Osledy_Bazo.pdf` — the delivered reports (one page each); `W2-Ex2-3_Osledy_Bazo.pdf` — both combined
 - `week2/report/W2-Final_Osledy_Bazo.pdf` — the delivered final-project report
+- `week3/straw-house` — W3-Ex1, The Straw House Emergency: the function-calling demo with the youngest pig and a `call_elder_brother` tool
+- `week3/report/W3-Ex1_Osledy_Bazo.pdf` — the delivered report (W3-Ex1)
